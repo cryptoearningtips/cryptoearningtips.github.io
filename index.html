@@ -271,6 +271,7 @@
       .card {
         background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
         padding: 24px; display: flex; flex-direction: column; gap: 10px;
+        min-width: 0; overflow-wrap: break-word;
         transition: transform .15s ease, box-shadow .15s ease;
       }
       .card:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
@@ -340,17 +341,17 @@
       .tv-copyright a { color: var(--gold-deep); font-weight: 700; text-decoration: none; }
       .tv-copyright a:hover { text-decoration: underline; }
       @media (min-width: 720px) {
-        .prices-grid { grid-template-columns: repeat(2, 1fr); }
+        .prices-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
       @media (min-width: 1020px) {
-        .prices-grid { grid-template-columns: repeat(3, 1fr); }
+        .prices-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       }
 
       /* airdrops */
       .airdrop-badge {
         font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
         background: linear-gradient(160deg, var(--gold-bright), var(--gold)); color: #221a04;
-        padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+        padding: 5px 10px; border-radius: 999px; white-space: normal;
       }
       .airdrop-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
       .airdrop-logo-wrap { position: relative; width: 44px; height: 44px; flex: none; }
@@ -376,7 +377,7 @@
       .airdrop-meta .meta-row span:last-child { font-family: "Sora", sans-serif; font-weight: 700; color: var(--ink); text-align: right; }
       .cost {
         font-size: .78rem; font-weight: 800; letter-spacing: .03em;
-        padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+        padding: 4px 10px; border-radius: 999px; white-space: normal;
       }
       .cost-free { background: var(--gold-tint); color: var(--ok); border: 1.5px solid var(--ok); }
       .cost-funds { background: var(--danger-tint); color: var(--danger); border: 1.5px solid var(--danger); }
@@ -477,7 +478,7 @@
       .postal-status { font-size: .95rem; font-weight: 700; color: var(--ink-soft); min-height: 1.4em; }
       .postal-status.error { color: var(--danger); }
       .postal-results { display: grid; gap: 12px; grid-template-columns: 1fr; }
-      @media (min-width: 720px) { .postal-results { grid-template-columns: repeat(2, 1fr); } }
+      @media (min-width: 720px) { .postal-results { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       .postal-result {
         background: var(--navy); color: var(--on-navy); border-radius: 14px; padding: 18px 20px;
         display: flex; flex-direction: column; gap: 6px;
@@ -568,7 +569,7 @@
       .invite-steps strong { color: var(--ink); }
       .invite-fine { font-size: .86rem; color: var(--ink-soft); border-top: 1px dashed var(--line); padding-top: 10px; }
       @media (min-width: 720px) {
-        .news-grid { grid-template-columns: repeat(2, 1fr); }
+        .news-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .news-card.invite { grid-column: 1 / -1; }
       }
 
@@ -723,16 +724,16 @@
 
       @media (min-width: 720px) {
         .hero-grid { grid-template-columns: 1.5fr .9fr; }
-        .steps { grid-template-columns: repeat(3, 1fr); }
+        .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         .step { flex-direction: column; }
-        .cards { grid-template-columns: repeat(2, 1fr); }
-        .warn-grid { grid-template-columns: repeat(2, 1fr); }
-        .join-grid { grid-template-columns: repeat(3, 1fr); }
+        .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .warn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .join-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         .post-row { grid-template-columns: 320px 1fr; gap: 20px; align-items: baseline; }
         .safety { padding: 44px 40px; }
       }
       @media (min-width: 1020px) {
-        .cards { grid-template-columns: repeat(3, 1fr); }
+        .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       }
 
       /* ---------- hamburger menu + one view at a time ---------- */
@@ -772,7 +773,7 @@
 
       /* ---------- exchanges ---------- */
       .ex-grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
-      @media (min-width: 900px) { .ex-grid { grid-template-columns: repeat(2, 1fr); } }
+      @media (min-width: 900px) { .ex-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       .exchange-card h4 { font-family: "Sora", sans-serif; font-size: 1rem; margin-top: 6px; color: var(--ink); }
       .ex-known { color: var(--ink-soft); font-size: .97rem; }
       .ex-known strong, .ex-founded { color: var(--ink); }
