@@ -1,0 +1,52 @@
+# CET daily health check — daily check only, NOT 24/7 monitoring.
+# Failure notification is GitHub's built-in workflow-failure email to the
+# repository owner; email delivery is unconfirmed until the owner reports
+# receiving one. No secrets, no paid actions, ubuntu-latest, free tier only.
+name: CET Daily Health Check
+
+on:
+  schedule:
+    - cron: '30 16 * * *'  # 16:30 UTC = 21:00 Kabul, daily
+  workflow_dispatch:
+
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check home page returns 200
+        run: |
+          set -e
+          curl -fsSL -o /dev/null "https://cryptoearningtips.github.io/"
+      - name: Check sitemap.xml is valid XML and every sitemap URL returns 200
+        run: |
+          set -e
+          curl -fsSL "https://cryptoearningtips.github.io/sitemap.xml" -o sitemap.xml
+          python3 -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
+          python3 - <<'PY'
+          import urllib.request, xml.etree.ElementTree as ET
+          ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
+          tree = ET.parse('sitemap.xml')
+          urls = [e.text.strip() for e in tree.getroot().findall('s:url/s:loc', ns)]
+          assert len(urls) == 14, f"sitemap must list exactly 14 URLs, found {len(urls)}"
+          for u in urls:
+              req = urllib.request.Request(u, method='HEAD')
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  assert r.status == 200, f"{u} returned {r.status}"
+              print("OK", u)
+          PY
+      - name: Check og-cover.jpg and favicon return 200
+        run: |
+          set -e
+          curl -fsSL -o /dev/null "https://cryptoearningtips.github.io/og-cover.jpg"
+          curl -fsSL -o /dev/null "https://cryptoearningtips.github.io/images/favicon-64.png"
+      - name: Check first and latest videos return 200 (HEAD)
+        run: |
+          set -e
+          curl -fsSL -I "https://cryptoearningtips.github.io/video-1.mp4" | grep -qi "^HTTP/.* 200"
+          curl -fsSL -I "https://cryptoearningtips.github.io/video-42.mp4" | grep -qi "^HTTP/.* 200"
+      - name: Check robots.txt returns 200 and allows crawling
+        run: |
+          set -e
+          curl -fsSL "https://cryptoearningtips.github.io/robots.txt" -o robots.txt
+          grep -qi "^Allow: /" robots.txt
+          grep -qi "Sitemap: https://cryptoearningtips.github.io/sitemap.xml" robots.txt
