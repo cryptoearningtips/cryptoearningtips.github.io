@@ -43,7 +43,12 @@ jobs:
         run: |
           set -e
           curl -fsSL -I "https://cryptoearningtips.github.io/video-1.mp4" | grep -qi "^HTTP/.* 200"
-          curl -fsSL -I "https://cryptoearningtips.github.io/video-42.mp4" | grep -qi "^HTTP/.* 200"
+          # Latest video is derived from the video-guides page, never hardcoded,
+          # so the check stays correct when a new video is published.
+          LATEST=$(curl -fsSL "https://cryptoearningtips.github.io/video-guides/" | grep -oE "video-[0-9]+\.mp4" | sed -E 's/video-([0-9]+)\.mp4/\1/' | sort -n | tail -1)
+          echo "Latest video is video-${LATEST}.mp4"
+          test -n "$LATEST"
+          curl -fsSL -I "https://cryptoearningtips.github.io/video-${LATEST}.mp4" | grep -qi "^HTTP/.* 200"
       - name: Check robots.txt returns 200 and allows crawling
         run: |
           set -e
