@@ -2,6 +2,14 @@
 # Failure notification is GitHub's built-in workflow-failure email to the
 # repository owner; email delivery is unconfirmed until the owner reports
 # receiving one. No secrets, no paid actions, ubuntu-latest, free tier only.
+#
+# v2 (PROPOSAL ONLY, 2027-01-01 — NOT applied, NOT committed):
+# v1 checked Home + 14 sitemap pages + sitemap + robots.txt + 2 images +
+# first/latest video only. v2 adds: the 4 extra pages (not in the sitemap),
+# ALL 45 videos, ALL locally referenced images, and ALL internal links.
+# External links are checked warn-only so a third-party outage cannot fail
+# the site's own health check. Changelog: see
+# hidden_files/2027-01-01-master-healthcheck.md (section 2).
 name: CET Daily Health Check
 
 on:
@@ -12,14 +20,15 @@ on:
 jobs:
   health-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check home page returns 200
         run: |
-          set -e
+          set -euo pipefail
           curl -fsSL -o /dev/null "https://cryptoearningtips.github.io/"
       - name: Check sitemap.xml is valid XML and every sitemap URL returns 200
         run: |
-          set -e
+          set -euo pipefail
           curl -fsSL "https://cryptoearningtips.github.io/sitemap.xml" -o sitemap.xml
           python3 -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
           python3 - <<'PY'
@@ -34,24 +43,133 @@ jobs:
                   assert r.status == 200, f"{u} returned {r.status}"
               print("OK", u)
           PY
-      - name: Check og-cover.jpg and favicon return 200
+      - name: Check the 4 extra pages (not in sitemap) return 200
         run: |
-          set -e
-          curl -fsSL -o /dev/null "https://cryptoearningtips.github.io/og-cover.jpg"
-          curl -fsSL -o /dev/null "https://cryptoearningtips.github.io/images/favicon-64.png"
-      - name: Check first and latest videos return 200 (HEAD)
+          set -euo pipefail
+          for p in earning-sites/ sources/ terms/ tools/postal-codes/; do
+            curl -fsSL -o /dev/null "https://cryptoearningtips.github.io/${p}"
+            echo "OK https://cryptoearningtips.github.io/${p}"
+          done
+      - name: Check every video returns 200 (HEAD)
         run: |
-          set -e
-          curl -fsSL -I "https://cryptoearningtips.github.io/video-1.mp4" | grep -qi "^HTTP/.* 200"
-          # Latest video is derived from the video-guides page, never hardcoded,
-          # so the check stays correct when a new video is published.
-          LATEST=$(curl -fsSL "https://cryptoearningtips.github.io/video-guides/" | grep -oE "video-[0-9]+\.mp4" | sed -E 's/video-([0-9]+)\.mp4/\1/' | sort -n | tail -1)
-          echo "Latest video is video-${LATEST}.mp4"
-          test -n "$LATEST"
-          curl -fsSL -I "https://cryptoearningtips.github.io/video-${LATEST}.mp4" | grep -qi "^HTTP/.* 200"
+          set -euo pipefail
+          python3 - <<'PY'
+          import re, urllib.request
+          base = "https://cryptoearningtips.github.io"
+          html = urllib.request.urlopen(base + "/video-guides/", timeout=30).read().decode("utf-8", "ignore")
+          videos = sorted(set(re.findall(r"video-(\d+)\.mp4", html)), key=int)
+          assert videos, "no videos found on the video-guides page"
+          print(f"Latest video is video-{videos[-1]}.mp4")
+          for n in videos:
+              u = f"{base}/video-{n}.mp4"
+              req = urllib.request.Request(u, method="HEAD")
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  assert r.status == 200, f"{u} returned {r.status}"
+              print("OK", u)
+          print(f"Checked {len(videos)} videos")
+          PY
+      - name: Check og-cover, favicon and every locally referenced image return 200
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re, urllib.request
+          from urllib.parse import urljoin
+          base = "https://cryptoearningtips.github.io"
+          pages = ["", "about/", "airdrops/", "airdrops/active/", "airdrops/ended/",
+                   "exchanges/", "exchanges/fees-and-guides/", "faq-contact/",
+                   "gift-codes/", "market/", "news/", "scam-and-security/",
+                   "video-guides/", "word-of-the-day/",
+                   "earning-sites/", "sources/", "terms/", "tools/postal-codes/"]
+          IMG = r"(?:png|jpe?g|webp|gif|svg|ico)"
+          imgs = set()
+          for p in pages:
+              u = base + "/" + p
+              html = urllib.request.urlopen(u, timeout=30).read().decode("utf-8", "ignore")
+              imgs |= set(re.findall(r"https://cryptoearningtips\.github\.io/[^\s\"'<>?#]+\." + IMG, html))
+              imgs |= {urljoin(u, m) for m in re.findall(r"""["'](/(?:images|assets)/[^"'\s<>?#]+\.""" + IMG + r""")["']""", html)}
+          imgs.add(base + "/og-cover.jpg")
+          imgs.add(base + "/images/favicon-64.png")
+          assert imgs, "no images found on any page"
+          for u in sorted(imgs):
+              req = urllib.request.Request(u, method="HEAD")
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  assert r.status == 200, f"{u} returned {r.status}"
+              print("OK", u)
+          print(f"Checked {len(imgs)} images")
+          PY
       - name: Check robots.txt returns 200 and allows crawling
         run: |
-          set -e
+          set -euo pipefail
           curl -fsSL "https://cryptoearningtips.github.io/robots.txt" -o robots.txt
           grep -qi "^Allow: /" robots.txt
           grep -qi "Sitemap: https://cryptoearningtips.github.io/sitemap.xml" robots.txt
+      - name: Check all internal links return 200
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re, urllib.request
+          from urllib.parse import urljoin, urlparse
+          base = "https://cryptoearningtips.github.io"
+          pages = ["", "about/", "airdrops/", "airdrops/active/", "airdrops/ended/",
+                   "exchanges/", "exchanges/fees-and-guides/", "faq-contact/",
+                   "gift-codes/", "market/", "news/", "scam-and-security/",
+                   "video-guides/", "word-of-the-day/",
+                   "earning-sites/", "sources/", "terms/", "tools/postal-codes/"]
+          links = set()
+          for p in pages:
+              u = base + "/" + p
+              html = urllib.request.urlopen(u, timeout=30).read().decode("utf-8", "ignore")
+              for m in re.findall(r'''href\s*=\s*["']([^"']+)["']''', html):
+                  m = m.split("#")[0].split("?")[0]
+                  if not m or m.startswith(("mailto:", "tel:", "javascript:")):
+                      continue
+                  full = urljoin(u, m)
+                  if urlparse(full).netloc == "cryptoearningtips.github.io":
+                      links.add(full)
+          assert links, "no internal links found on any page"
+          for u in sorted(links):
+              req = urllib.request.Request(u, method="HEAD")
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  assert r.status == 200, f"{u} returned {r.status}"
+              print("OK", u)
+          print(f"Checked {len(links)} internal links")
+          PY
+      - name: Check external links (warn-only, never fails the run)
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re, urllib.request, urllib.error
+          from urllib.parse import urljoin, urlparse
+          base = "https://cryptoearningtips.github.io"
+          pages = ["", "about/", "airdrops/", "airdrops/active/", "airdrops/ended/",
+                   "exchanges/", "exchanges/fees-and-guides/", "faq-contact/",
+                   "gift-codes/", "market/", "news/", "scam-and-security/",
+                   "video-guides/", "word-of-the-day/",
+                   "earning-sites/", "sources/", "terms/", "tools/postal-codes/"]
+          ext = set()
+          for p in pages:
+              u = base + "/" + p
+              html = urllib.request.urlopen(u, timeout=30).read().decode("utf-8", "ignore")
+              for m in re.findall(r'''href\s*=\s*["']([^"']+)["']''', html):
+                  m = m.split("#")[0]
+                  if not m.startswith(("http://", "https://")):
+                      continue
+                  full = urljoin(u, m)
+                  if urlparse(full).netloc not in ("cryptoearningtips.github.io", ""):
+                      ext.add(full)
+          broken = []
+          for u in sorted(ext):
+              try:
+                  req = urllib.request.Request(u, method="HEAD", headers={"User-Agent": "CET-Health-Check"})
+                  with urllib.request.urlopen(req, timeout=15) as r:
+                      if r.status >= 400:
+                          broken.append((u, r.status))
+              except urllib.error.HTTPError as e:
+                  broken.append((u, e.code))
+              except Exception as e:
+                  broken.append((u, type(e).__name__))
+          for u, s in broken:
+              print("BROKEN EXTERNAL:", u, s)
+          print(f"Checked {len(ext)} external links, {len(broken)} broken (warn-only)")
+          PY
