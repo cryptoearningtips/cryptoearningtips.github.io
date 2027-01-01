@@ -3,13 +3,16 @@
 # repository owner; email delivery is unconfirmed until the owner reports
 # receiving one. No secrets, no paid actions, ubuntu-latest, free tier only.
 #
-# v2 (PROPOSAL ONLY, 2027-01-01 — NOT applied, NOT committed):
+# v2 (applied Jan 1, 2027, commit bb8110b; manual run #5 Success):
 # v1 checked Home + 14 sitemap pages + sitemap + robots.txt + 2 images +
 # first/latest video only. v2 adds: the 4 extra pages (not in the sitemap),
 # ALL 45 videos, ALL locally referenced images, and ALL internal links.
 # External links are checked warn-only so a third-party outage cannot fail
 # the site's own health check. Changelog: see
 # hidden_files/2027-01-01-master-healthcheck.md (section 2).
+# v2.1 (2027-01-01): image step also matches dot-relative refs
+# (../assets/, ../../assets/, bare assets/) — run #5 found only 3 images
+# because the site's images are dot-relative; fixed logic finds 81, all 200.
 name: CET Daily Health Check
 
 on:
@@ -87,6 +90,7 @@ jobs:
               html = urllib.request.urlopen(u, timeout=30).read().decode("utf-8", "ignore")
               imgs |= set(re.findall(r"https://cryptoearningtips\.github\.io/[^\s\"'<>?#]+\." + IMG, html))
               imgs |= {urljoin(u, m) for m in re.findall(r"""["'](/(?:images|assets)/[^"'\s<>?#]+\.""" + IMG + r""")["']""", html)}
+          imgs |= {urljoin(u, m) for m in re.findall(r"""["']((?:\.\./)*(?:images|assets)/[^"'\s<>?#]+\.""" + IMG + r""")["']""", html)}
           imgs.add(base + "/og-cover.jpg")
           imgs.add(base + "/images/favicon-64.png")
           assert imgs, "no images found on any page"
