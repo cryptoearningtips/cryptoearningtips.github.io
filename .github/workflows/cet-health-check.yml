@@ -13,6 +13,9 @@
 # v2.1 (2027-01-01): image step also matches dot-relative refs
 # (../assets/, ../../assets/, bare assets/) — run #5 found only 3 images
 # because the site's images are dot-relative; fixed logic finds 81, all 200.
+# v2.2 (2027-01-01): v2.1's new image line was indented outside the page
+# loop (run #6 still found only 3 images); indentation fixed so it runs
+# per page — expected ~81 images.
 name: CET Daily Health Check
 
 on:
@@ -90,7 +93,7 @@ jobs:
               html = urllib.request.urlopen(u, timeout=30).read().decode("utf-8", "ignore")
               imgs |= set(re.findall(r"https://cryptoearningtips\.github\.io/[^\s\"'<>?#]+\." + IMG, html))
               imgs |= {urljoin(u, m) for m in re.findall(r"""["'](/(?:images|assets)/[^"'\s<>?#]+\.""" + IMG + r""")["']""", html)}
-          imgs |= {urljoin(u, m) for m in re.findall(r"""["']((?:\.\./)*(?:images|assets)/[^"'\s<>?#]+\.""" + IMG + r""")["']""", html)}
+              imgs |= {urljoin(u, m) for m in re.findall(r"""["']((?:\.\./)*(?:images|assets)/[^"'\s<>?#]+\.""" + IMG + r""")["']""", html)}
           imgs.add(base + "/og-cover.jpg")
           imgs.add(base + "/images/favicon-64.png")
           assert imgs, "no images found on any page"
